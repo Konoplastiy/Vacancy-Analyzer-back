@@ -25,8 +25,8 @@ spring:
   #Email sender settings
   mail:
     host: smtp.gmail.com
-    username: ${MAIL_USERNAME:= test@gmail.com}
-    password: ${MAIL_PASSWORD:= random}
+    username: ${MAIL_USERNAME:test@gmail.com}
+    password: ${MAIL_PASSWORD:random}
     port: 587
     protocol: smtp
     properties:
@@ -35,6 +35,19 @@ spring:
           auth: true
           starttls:
             enable: true
+
+# Vacancy collection settings
+collector:
+  # Collect from the enabled platforms when the application starts
+  run-on-startup: ${COLLECTOR_RUN_ON_STARTUP:false}
+  platforms: ${COLLECTOR_PLATFORMS:ROBOTAUA,DJINNI,DOU,WORKUA}
+  # Pause between two requests to the same site; a random extra of up to max-jitter is added
+  min-delay: 3s
+  max-jitter: 2s
+  # How long a site is left alone after it answers 403, 429 or 503 (a longer Retry-After wins)
+  block-cooldown: 1h
+  # Optional path to a chromedriver binary; when empty Selenium Manager finds or downloads one
+  chrome-driver-path: ${CHROME_DRIVER_PATH:}
 
 management:
   endpoint:

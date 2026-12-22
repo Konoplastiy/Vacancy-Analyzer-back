@@ -31,8 +31,9 @@ public class PlatformInfoService {
       Integer seniorCount = vacancyRepository.countBySourceAndExperienceLevel(source, SENIOR);
       Integer middleCount = vacancyRepository.countBySourceAndExperienceLevel(source, MIDDLE);
       Integer juniorCount = vacancyRepository.countBySourceAndExperienceLevel(source, JUNIOR);
+      // Everything else, including levels without a field of their own such as "Trainee".
       Integer otherCount =
-          vacancyRepository.countBySourceAndExperienceLevel(source, DEFAULT_EXPERIENCE_LEVEL);
+          vacancyRepository.countBySource(source) - seniorCount - middleCount - juniorCount;
 
       platformInfoDto.setSenior(seniorCount);
       platformInfoDto.setMiddle(middleCount);

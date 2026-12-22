@@ -1,117 +1,95 @@
 package com.konolastiy.vacancyanalyzer.service.collector;
 
-import static com.konolastiy.vacancyanalyzer.common.ApplicationConstants.ConfigConstants.CHROME_DRIVER_NAME;
 import static com.konolastiy.vacancyanalyzer.common.ApplicationConstants.ErrorMessageConstants.NO_DESCRIPTION_FOUND_MESSAGE;
-import static com.konolastiy.vacancyanalyzer.common.ApplicationConstants.UrlConstants.CHROME_DRIVER_PATH;
+import static com.konolastiy.vacancyanalyzer.common.ApplicationConstants.UrlConstants.ROBOTA_HOME_PAGE_URL;
+import static com.konolastiy.vacancyanalyzer.common.ApplicationConstants.UrlConstants.ROBOTA_SEARCH_API_URL;
 
-import com.konolastiy.vacancyanalyzer.common.mapper.VacancyMapper;
-import com.konolastiy.vacancyanalyzer.entity.Source;
-import com.konolastiy.vacancyanalyzer.entity.Vacancy;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.konolastiy.vacancyanalyzer.payload.vacancy.VacancyDto;
-import com.konolastiy.vacancyanalyzer.repository.VacancyRepository;
-import com.konolastiy.vacancyanalyzer.service.VacancyService;
-import java.time.Duration;
+import com.konolastiy.vacancyanalyzer.service.crawler.SiteHttpClient;
+import com.konolastiy.vacancyanalyzer.service.crawler.VacancyPageSource;
+import java.io.IOException;
+import java.text.DecimalFormat;
+import java.text.DecimalFormatSymbols;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.Callable;
+import java.util.Locale;
 import lombok.RequiredArgsConstructor;
-import org.openqa.selenium.By;
-import org.openqa.selenium.WebDriver;
-import org.openqa.selenium.WebElement;
-import org.openqa.selenium.chrome.ChromeDriver;
-import org.openqa.selenium.chrome.ChromeOptions;
-import org.openqa.selenium.support.ui.ExpectedConditions;
-import org.openqa.selenium.support.ui.WebDriverWait;
 
+/** Reads the public robota.ua search API (spec: https://api.robota.ua/swagger/docs/v1). */
 @RequiredArgsConstructor
-public class RobotaUaVacanciesCollector implements Callable<List<Vacancy>> {
+public class RobotaUaVacanciesCollector implements VacancyPageSource {
 
-  private final Source source;
-  private final String link;
-  private final VacancyRepository vacancyRepository;
-  private final VacancyMapper vacancyMapper;
-  private final VacancyService vacancyService;
+  private static final int MAX_DESCRIPTION_LENGTH = 200;
+  private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("dd.MM.yyyy");
+
+  private final SiteHttpClient httpClient;
 
   @Override
-  public List<Vacancy> call() {
-    return collectVacancies();
-  }
-
-  private List<Vacancy> collectVacancies() {
-    List<Vacancy> vacancies = new ArrayList<>();
-    System.setProperty(CHROME_DRIVER_NAME, CHROME_DRIVER_PATH);
-    ChromeOptions options = new ChromeOptions();
-    options.addArguments("--headless");
-    WebDriver driver = new ChromeDriver(options);
-    WebDriver driverNextPage = new ChromeDriver(options);
-
-    try {
-      driver.get(link);
-      WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(10));
-      wait.until(ExpectedConditions.presenceOfElementLocated(By.className("card")));
-      List<WebElement> cardElements = driver.findElements(By.className("card"));
-      for (WebElement cardElement : cardElements) {
-        VacancyDto vacancyDto = new VacancyDto();
-        vacancyDto.setUrlVacancy(cardElement.getAttribute("href"));
-        vacancyDto.setVacancyName(cardElement.findElement(By.tagName("h2")).getText());
-        List<WebElement> santamb10 =
-            cardElement.findElements(
-                By.cssSelector("div.santa-flex div.santa-mb-10:not(h2):not(.ng-star-inserted)"));
-        if (santamb10.size() == 2) {
-          vacancyDto.setSalary(santamb10.get(0).getText().strip());
-          vacancyDto.setCityName(santamb10.get(1).getText().strip());
-        } else {
-          vacancyDto.setSalary("0");
-          vacancyDto.setCityName(santamb10.get(0).getText());
-        }
-        vacancyDto.setCompanyName(cardElement.findElement(By.className("santa-mr-20")).getText());
-        vacancyDto.setDate(
-            cardElement
-                .findElement(By.cssSelector(".santa-typo-secondary.santa-text-black-500"))
-                .getText());
-
-        if (vacancyDto.getCityName().contains(vacancyDto.getCompanyName())) {
-          vacancyDto.setCityName(
-              vacancyDto.getCityName().replaceAll(vacancyDto.getCompanyName(), ""));
-        }
-
-        driverNextPage.get(vacancyDto.getUrlVacancy());
-        vacancyDto.setShortDescription(getShortDescription(driverNextPage));
-
-        vacancyDto.setProgrammingLanguage(vacancyService.vacancySetProgramingLanguage(vacancyDto));
-        vacancyDto.setExperienceLevel(vacancyService.vacancySetExperience(vacancyDto));
-        vacancyDto.setSourceId(source);
-
-        Vacancy vacancy = vacancyMapper.vacancyFromDto(vacancyDto);
-        vacancy.setSource(source);
-        vacancies.add(vacancy);
-      }
-
-      vacancyRepository.saveAll(vacancies);
-
-    } catch (Exception e) {
-      System.out.println("Error collecting vacancies: " + e.getMessage());
-    } finally {
-      if (driver != null) {
-        driver.quit();
-        driverNextPage.quit();
-      }
+  public List<VacancyDto> fetchPage(int page) throws IOException, InterruptedException {
+    // The API numbers its pages from 0.
+    JsonNode response = httpClient.getJson(ROBOTA_SEARCH_API_URL + (page - 1));
+    JsonNode documents = response.path("documents");
+    if (!documents.isArray()) {
+      throw new IOException("Unexpected robota.ua response: " + response.path("errorMessage"));
     }
+    List<VacancyDto> vacancies = new ArrayList<>();
+    documents.forEach(document -> vacancies.add(toDto(document)));
     return vacancies;
   }
 
-  private String getShortDescription(WebDriver driver) {
-    WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(10));
-    List<WebElement> paragraphs =
-        wait.until(
-            ExpectedConditions.presenceOfAllElementsLocatedBy(By.cssSelector(".full-desc p")));
+  private static VacancyDto toDto(JsonNode document) {
+    return VacancyDto.builder()
+        .urlVacancy(
+            "%s/company%d/vacancy%d"
+                .formatted(
+                    ROBOTA_HOME_PAGE_URL,
+                    document.path("notebookId").asLong(),
+                    document.path("id").asLong()))
+        .vacancyName(document.path("name").asText("").strip())
+        .companyName(document.path("companyName").asText("").strip())
+        .cityName(document.path("cityName").asText("").strip())
+        .date(formatDate(document.path("date").asText("")))
+        .salary(formatSalary(document))
+        .shortDescription(formatDescription(document.path("shortDescription").asText("")))
+        .build();
+  }
 
-    for (WebElement paragraph : paragraphs) {
-      String text = paragraph.getText().replace("\n", "").strip();
-      if (text.length() >= 50) {
-        return text.substring(0, Math.min(text.length(), 200));
-      }
+  /** Only the date part is used: the time comes both with and without a trailing "Z". */
+  private static String formatDate(String date) {
+    return date.isBlank() ? "" : LocalDate.parse(date.substring(0, 10)).format(DATE_FORMAT);
+  }
+
+  private static String formatSalary(JsonNode document) {
+    long exact = document.path("salary").asLong();
+    long from = document.path("salaryFrom").asLong();
+    long to = document.path("salaryTo").asLong();
+    if (exact > 0) {
+      from = exact;
+      to = exact;
     }
-    return NO_DESCRIPTION_FOUND_MESSAGE;
+    if (from <= 0 && to <= 0) {
+      return "0";
+    }
+    if (from <= 0 || to <= 0 || from == to) {
+      return formatAmount(Math.max(from, to)) + " ₴";
+    }
+    return formatAmount(from) + " – " + formatAmount(to) + " ₴";
+  }
+
+  private static String formatAmount(long amount) {
+    DecimalFormatSymbols symbols = DecimalFormatSymbols.getInstance(Locale.ROOT);
+    symbols.setGroupingSeparator(' ');
+    return new DecimalFormat("#,###", symbols).format(amount);
+  }
+
+  private static String formatDescription(String description) {
+    String text = description.replaceAll("[\\s\\u00a0]+", " ").strip();
+    if (text.isEmpty()) {
+      return NO_DESCRIPTION_FOUND_MESSAGE;
+    }
+    return text.substring(0, Math.min(text.length(), MAX_DESCRIPTION_LENGTH));
   }
 }

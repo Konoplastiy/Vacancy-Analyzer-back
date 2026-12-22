@@ -1,6 +1,7 @@
 package com.konolastiy.vacancyanalyzer.common.utils;
 
 import com.konolastiy.vacancyanalyzer.common.enums.Platform;
+import com.konolastiy.vacancyanalyzer.config.application.CollectorProperties;
 import com.konolastiy.vacancyanalyzer.entity.Blog;
 import com.konolastiy.vacancyanalyzer.entity.Source;
 import com.konolastiy.vacancyanalyzer.repository.BlogRepository;
@@ -24,6 +25,7 @@ public class InitializationData implements CommandLineRunner {
 
   private final SourceRepository sourceRepository;
   private final BlogRepository blogRepository;
+  private final CollectorProperties collectorProperties;
   private final JobCollectionService jobCollectionService;
 
   @Override
@@ -57,8 +59,10 @@ public class InitializationData implements CommandLineRunner {
         blog.add(blogi);
         blogRepository.saveAll(blog);
       }
+    }
 
-      //      jobCollectionService.fetchAllVacanciesFromAllPlatforms();
+    if (collectorProperties.runOnStartup()) {
+      jobCollectionService.fetchAllVacanciesFromAllPlatforms();
     }
   }
 }

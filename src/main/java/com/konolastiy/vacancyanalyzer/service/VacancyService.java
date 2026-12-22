@@ -10,6 +10,7 @@ import com.konolastiy.vacancyanalyzer.payload.vacancy.VacancyDto;
 import com.konolastiy.vacancyanalyzer.repository.VacancyRepository;
 import java.io.IOException;
 import java.util.Arrays;
+import java.util.Locale;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -25,32 +26,42 @@ public class VacancyService {
   private final JsonFileDataService jsonFileDataService;
   private final VacancyRepository vacancyRepository;
 
-  @Transactional
   public String vacancySetExperience(VacancyDto vacancyDto) throws IOException {
-    String title = vacancyDto.getVacancyName().toLowerCase();
+    return classify(vacancyDto.getVacancyName(), EXPERIENCE_LEVELS_JSON);
+  }
 
-    Map<String, String[]> experienceLevels =
-        jsonFileDataService.loadJsonDataAsMap(EXPERIENCE_LEVELS_JSON);
+  public String vacancySetProgramingLanguage(VacancyDto vacancyDto) throws IOException {
+    return classify(vacancyDto.getVacancyName(), PROGRAMMING_LANGUAGE_JSON);
+  }
 
-    return experienceLevels.entrySet().stream()
-        .filter(entry -> Arrays.stream(entry.getValue()).anyMatch(title::contains))
+  private String classify(String vacancyName, String keywordsJson) throws IOException {
+    String title = vacancyName.toLowerCase(Locale.ROOT);
+
+    return jsonFileDataService.loadJsonDataAsMap(keywordsJson).entrySet().stream()
+        .filter(
+            entry -> Arrays.stream(entry.getValue()).anyMatch(word -> containsWord(title, word)))
         .map(Map.Entry::getKey)
         .findFirst()
         .orElse(DEFAULT_EXPERIENCE_LEVEL);
   }
 
-  @Transactional
-  public String vacancySetProgramingLanguage(VacancyDto vacancyDto) throws IOException {
-    String title = vacancyDto.getVacancyName().toLowerCase();
-
-    Map<String, String[]> experienceLevels =
-        jsonFileDataService.loadJsonDataAsMap(PROGRAMMING_LANGUAGE_JSON);
-
-    return experienceLevels.entrySet().stream()
-        .filter(entry -> Arrays.stream(entry.getValue()).anyMatch(title::contains))
-        .map(Map.Entry::getKey)
-        .findFirst()
-        .orElse(DEFAULT_EXPERIENCE_LEVEL);
+  /**
+   * True when the keyword is not part of a longer word: "intern" must not match "international" nor
+   * "r" match every title with that letter. A trailing version number is fine ("java17").
+   */
+  private static boolean containsWord(String title, String word) {
+    for (int start = title.indexOf(word); start >= 0; start = title.indexOf(word, start + 1)) {
+      int end = start + word.length();
+      boolean startsWord =
+          start == 0
+              || !Character.isLetterOrDigit(word.charAt(0))
+              || !Character.isLetterOrDigit(title.charAt(start - 1));
+      boolean endsWord = end == title.length() || !Character.isLetter(title.charAt(end));
+      if (startsWord && endsWord) {
+        return true;
+      }
+    }
+    return false;
   }
 
   @Transactional(readOnly = true)

@@ -25,7 +25,6 @@
     <jsoup.version>1.17.2</jsoup.version>
     <selenium.version>4.21.0</selenium.version>
     <hibernate-envers.version>6.4.4.Final</hibernate-envers.version>
-    <webdrivermanager.version>5.8.0</webdrivermanager.version>
     <springdoc-openapi-starter-webmvc-ui.version>2.5.0</springdoc-openapi-starter-webmvc-ui.version>
     <h2.version>2.2.224</h2.version>
     <postgresql.version>42.7.2</postgresql.version>
@@ -119,11 +118,6 @@
       <groupId>org.seleniumhq.selenium</groupId>
       <artifactId>selenium-java</artifactId>
       <version>${selenium.version}</version>
-    </dependency>
-    <dependency>
-      <groupId>io.github.bonigarcia</groupId>
-      <artifactId>webdrivermanager</artifactId>
-      <version>${webdrivermanager.version}</version>
     </dependency>
     <dependency>
       <groupId>org.springdoc</groupId>

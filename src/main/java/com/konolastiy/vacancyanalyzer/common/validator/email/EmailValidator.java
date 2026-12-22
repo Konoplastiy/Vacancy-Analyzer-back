@@ -9,8 +9,9 @@ import org.springframework.lang.NonNull;
 public class EmailValidator implements ConstraintValidator<ValidEmail, String> {
 
   @Override
-  public boolean isValid(@NonNull String email, @NonNull ConstraintValidatorContext context) {
-    return validateEmail(email);
+  public boolean isValid(String email, @NonNull ConstraintValidatorContext context) {
+    // Absent values are reported by @NotBlank; a validator must not throw on null.
+    return email == null || validateEmail(email);
   }
 
   private boolean validateEmail(@NonNull final String email) {

@@ -1,6 +1,8 @@
 package com.konolastiy.vacancyanalyzer.config.handler;
 
 import com.konolastiy.vacancyanalyzer.common.exception.ResourceNotFoundException;
+import com.konolastiy.vacancyanalyzer.common.exception.SourceNotFoundException;
+import com.konolastiy.vacancyanalyzer.common.exception.SubscriberAlreadyExistsException;
 import com.konolastiy.vacancyanalyzer.common.exception.VacancyAlreadyExistsException;
 import com.konolastiy.vacancyanalyzer.payload.error.ErrorResponseDto;
 import java.time.LocalDateTime;
@@ -52,9 +54,9 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(errorResponseDTO);
   }
 
-  @ExceptionHandler(ResourceNotFoundException.class)
+  @ExceptionHandler({ResourceNotFoundException.class, SourceNotFoundException.class})
   public ResponseEntity<ErrorResponseDto> handleResourceNotFoundException(
-      ResourceNotFoundException exception, WebRequest webRequest) {
+      RuntimeException exception, WebRequest webRequest) {
     ErrorResponseDto errorResponseDTO =
         new ErrorResponseDto(
             webRequest.getDescription(false),
@@ -64,9 +66,9 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     return new ResponseEntity<>(errorResponseDTO, HttpStatus.NOT_FOUND);
   }
 
-  @ExceptionHandler(VacancyAlreadyExistsException.class)
-  public ResponseEntity<ErrorResponseDto> handleCardAlreadyExistsException(
-      VacancyAlreadyExistsException exception, WebRequest webRequest) {
+  @ExceptionHandler({VacancyAlreadyExistsException.class, SubscriberAlreadyExistsException.class})
+  public ResponseEntity<ErrorResponseDto> handleAlreadyExistsException(
+      RuntimeException exception, WebRequest webRequest) {
     ErrorResponseDto errorResponseDTO =
         new ErrorResponseDto(
             webRequest.getDescription(false),
