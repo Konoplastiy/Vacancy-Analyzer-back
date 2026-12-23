@@ -17,6 +17,7 @@ public class ApplicationConstants {
         "https://api.robota.ua/vacancy/search?ukrainian=true&count=40"
             + "&keyWords=%D0%BF%D1%80%D0%BE%D0%B3%D1%80%D0%B0%D0%BC%D1%96%D1%81%D1%82&page=";
     public static final String DJINNI_HOME_PAGE_URL = "https://djinni.co";
+    public static final String DOU_FEED_URL = "https://jobs.dou.ua/vacancies/feeds/";
     public static final String WORK_HOME_PAGE_URL = "https://www.work.ua";
     public static final String EXPERIENCE_LEVELS_JSON = "/json/ExperienceLevels.json";
     public static final String PROGRAMMING_LANGUAGE_JSON = "/json/ProgrammingLanguages.json";

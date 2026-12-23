@@ -14,6 +14,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.List;
 import org.jsoup.Jsoup;
+import org.jsoup.parser.Parser;
 import org.junit.jupiter.api.Test;
 
 /** Runs the collectors against trimmed copies of real responses. */
@@ -79,22 +80,32 @@ class CollectorParsingTest {
   }
 
   @Test
-  void readsDouPage() throws Exception {
-    when(httpClient.getHtml("https://jobs.dou.ua/vacancies/"))
-        .thenReturn(Jsoup.parse(resource("dou.html"), "UTF-8", ""));
+  void readsDouFeed() throws Exception {
+    when(httpClient.getXml("https://jobs.dou.ua/vacancies/feeds/"))
+        .thenReturn(Jsoup.parse(resource("dou.xml"), "UTF-8", "", Parser.xmlParser()));
 
-    List<VacancyDto> vacancies =
-        new DouUaVacanciesCollector("https://jobs.dou.ua/vacancies/", httpClient).fetchPage(1);
+    List<VacancyDto> vacancies = new DouUaVacanciesCollector(httpClient).fetchPage(1);
 
-    assertEquals(2, vacancies.size());
+    assertEquals(3, vacancies.size());
     VacancyDto first = vacancies.get(0);
     assertEquals("https://jobs.dou.ua/companies/sample/vacancies/1/", first.getUrlVacancy());
-    assertEquals("Head of Support", first.getVacancyName());
-    assertEquals("Company 1", first.getCompanyName());
-    assertEquals("Київ, Львів", first.getCityName());
+    assertEquals("Media Buyer (Meta & TikTok)", first.getVacancyName());
+    assertEquals("Sample Company", first.getCompanyName());
+    assertEquals("від $3500", first.getSalary());
+    assertEquals("за кордоном, віддалено", first.getCityName());
     assertEquals("22 грудня", first.getDate());
-    assertEquals("0", first.getSalary());
-    assertEquals("$1000–3000", vacancies.get(1).getSalary());
+    assertEquals("Опис вакансії", first.getShortDescription());
+
+    VacancyDto commaInCompany = vacancies.get(1);
+    assertEquals("P-Product, Inc.", commaInCompany.getCompanyName());
+    assertEquals("Київ, Варшава (Польща)", commaInCompany.getCityName());
+    assertEquals("0", commaInCompany.getSalary());
+    assertEquals("1 січня", commaInCompany.getDate());
+
+    VacancyDto withoutCity = vacancies.get(2);
+    assertEquals("Фахівець в сфері IT", withoutCity.getVacancyName());
+    assertEquals("ТОВ \"Сімпл-Кіт\"", withoutCity.getCompanyName());
+    assertEquals("", withoutCity.getCityName());
   }
 
   private InputStream resource(String name) {

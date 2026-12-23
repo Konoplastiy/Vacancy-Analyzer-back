@@ -12,6 +12,7 @@ import lombok.RequiredArgsConstructor;
 import org.jsoup.Connection;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
+import org.jsoup.parser.Parser;
 import org.springframework.stereotype.Component;
 
 /** Fetches pages and JSON from job sites, paced by {@link RequestThrottler}. */
@@ -30,6 +31,10 @@ public class SiteHttpClient {
 
   public Document getHtml(String url) throws IOException, InterruptedException {
     return get(url).parse();
+  }
+
+  public Document getXml(String url) throws IOException, InterruptedException {
+    return Jsoup.parse(get(url).body(), url, Parser.xmlParser());
   }
 
   public JsonNode getJson(String url) throws IOException, InterruptedException {

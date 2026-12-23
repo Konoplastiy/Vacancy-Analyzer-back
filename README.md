@@ -70,7 +70,7 @@ Collection is off by default. Set `COLLECTOR_RUN_ON_STARTUP=true` to collect whe
 |----------|-----------------------------------------------------------|
 | ROBOTAUA | Public JSON API, `https://api.robota.ua/vacancy/search`   |
 | DJINNI   | HTML pages                                                |
-| DOU      | HTML page (the latest vacancies only)                     |
+| DOU      | RSS feed (the 50 newest vacancies)                        |
 | WORKUA   | Chrome through Selenium; needs Chrome on the same machine |
 
 - `COLLECTOR_PLATFORMS="ROBOTAUA,DJINNI,DOU,WORKUA"` - platforms to collect from

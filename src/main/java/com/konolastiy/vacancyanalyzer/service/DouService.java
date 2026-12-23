@@ -19,9 +19,6 @@ public class DouService {
 
   @Async
   public void getAllVacanciesDouUa() {
-    crawler.crawl(
-        Platform.DOU,
-        MAX_PAGES,
-        source -> new DouUaVacanciesCollector(source.getLink(), httpClient));
+    crawler.crawl(Platform.DOU, MAX_PAGES, source -> new DouUaVacanciesCollector(httpClient));
   }
 }
